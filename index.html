@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alfaham Apps</title>
+    <style>
+        /* إزالة أي هوامش أو فراغات */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body, html { 
+            width: 100%; 
+            height: 100%; 
+            background: black; 
+            overflow: hidden; 
+        }
+
+        .player-container { 
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw; 
+            height: 100vh; 
+            background: black; 
+        }
+
+        #player { 
+            width: 100%; 
+            height: 100%; 
+            border: none;
+        }
+        /* تم حذف الـ overlay والـ touch-layer نهائياً */
+    </style>
+</head>
+<body>
+
+    <div class="player-container">
+        <div id="player"></div>
+    </div>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        const rawLinks = `
+https://youtu.be/5zkcrzlN10o?si=7UxfFx-lNSoyzNc9
+https://youtu.be/SW8iDKNnWCk?si=guqUbh-InRROBrB5
+https://youtu.be/bqs1kDK_Suo?si=iw_eVKlm9G9N1vbx
+https://youtu.be/sHFqlPJy-Pk?si=gioaCXBMnaB-efgp
+https://youtu.be/0_pu6Qr07cI?si=8pFRp-EBS1Rj_ot8
+https://youtu.be/4fHKMCQot20?si=LDn2WZS8aoGgpdJG
+https://youtu.be/uLPJIuevODY?si=lWqVB3PCP7iWpB86
+https://youtu.be/A50UIIyHJWM?si=TeElgHWVcJOWDxL1
+https://youtu.be/cq7eZmr7R3Q?si=ZuHvIQxdsBCE3nJA
+
+
+        `;
+
+        const videoIDs = rawLinks.trim().split(/\s+/).map(url => {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }).filter(id => id !== null);
+
+        const playlist = videoIDs.map((id, index) => {
+            return { id: id, duration: (index === 0) ? 182 : 300 };
+        });
+
+        // المرجع الثابت: 8 مايو 2026
+        const FIXED_EPOCH = new Date(2026, 4, 8, 0, 0, 0).getTime();
+        let player;
+
+        function onYouTubeIframeAPIReady() {
+            syncStream();
+        }
+
+        function syncStream() {
+            const currentTime = Date.now();
+            const totalPlaylistTime = playlist.reduce((acc, v) => acc + v.duration, 0);
+            let totalElapsed = Math.floor((currentTime - FIXED_EPOCH) / 1000);
+            if (totalElapsed < 0) totalElapsed = 0;
+
+            const currentPos = totalElapsed % totalPlaylistTime;
+            let timeSum = 0;
+            let targetIdx = 0;
+            let seekTime = 0;
+
+            for (let i = 0; i < playlist.length; i++) {
+                if (currentPos < timeSum + playlist[i].duration) {
+                    targetIdx = i;
+                    seekTime = currentPos - timeSum;
+                    break;
+                }
+                timeSum += playlist[i].duration;
+            }
+            loadVideo(playlist[targetIdx].id, seekTime);
+        }
+
+        function loadVideo(vidId, startTime) {
+            if (player && player.loadVideoById) {
+                player.loadVideoById({ videoId: vidId, startSeconds: startTime });
+            } else {
+                player = new YT.Player('player', {
+                    videoId: vidId,
+                    playerVars: { 
+                        'autoplay': 1, 
+                        'start': startTime, 
+                        'controls': 1, 
+                        'rel': 0, 
+                        'playsinline': 1,
+                        'modestbranding': 1
+                    },
+                    events: {
+                        'onStateChange': (e) => { if(e.data === YT.PlayerState.ENDED) syncStream(); },
+                        'onError': () => syncStream()
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
